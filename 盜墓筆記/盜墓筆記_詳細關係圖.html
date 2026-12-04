@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>盜墓筆記｜詳細關係圖</title>
+<style>
+:root{--bg:#111813;--panel:#1a281f;--ink:#f3ead8;--muted:#bac6b9;--gold:#e4ca86;--person:#8466a8;--event:#a26d43;--concept:#3f8468;--work:#3d6f8d}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#3b5a4130,transparent 48%),var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Microsoft JhengHei",sans-serif}.wrap{max-width:1320px;margin:auto;padding:28px}.eyebrow{color:var(--gold);letter-spacing:.18em;font-size:12px}h1{font:44px/1.3 Georgia,"Noto Serif TC",serif;margin:8px 0}.sub{color:var(--muted)}.layout{display:grid;grid-template-columns:1.45fr .55fr;gap:22px;margin-top:24px}.panel{background:#1a281fd9;border:1px solid #62766680;border-radius:12px;padding:18px}.graph{position:relative;height:680px;background:#0d1511;border-radius:9px;overflow:hidden}.edge{position:absolute;height:2px;background:#82938280;transform-origin:left center}.node{position:absolute;min-width:100px;padding:8px 10px;border-radius:10px;text-align:center;border:1px solid #ffffff35;color:white;cursor:pointer;box-shadow:0 6px 20px #0005;transition:.15s}.node:hover,.node.active{outline:2px solid var(--gold);transform:translate(-50%,-50%) scale(1.04)}.person{background:var(--person)}.event{background:var(--event)}.concept{background:var(--concept)}.work{background:var(--work)}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:12px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.detail h2{font:28px Georgia,"Noto Serif TC",serif;margin:0 0 8px}.detail .kind{color:var(--gold);font-size:12px}.detail p{color:var(--muted)}.detail a{color:var(--gold)}button{font:inherit}.toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}.toolbar button{background:none;border:1px solid #647766;color:var(--ink);padding:7px 10px;border-radius:6px;cursor:pointer}.small{font-size:12px;color:var(--muted)}@media(max-width:900px){.layout{grid-template-columns:1fr}.graph{height:720px}}
+</style></head><body><main class="wrap"><div class="eyebrow">TOMB NOTES · DETAILED SNAPSHOT</div><h1>盜墓筆記・詳細關係圖</h1><p class="sub">離線互動圖：人物、事件、組織概念、原作與影視改編分色呈現。點選節點查看摘要。</p><div class="layout"><section class="panel"><div class="toolbar"><strong>主要關係</strong><button id="reset">恢復全圖</button></div><div class="graph" id="graph"></div><div class="legend"><span><i class="dot" style="background:var(--person)"></i>人物</span><span><i class="dot" style="background:var(--event)"></i>事件</span><span><i class="dot" style="background:var(--concept)"></i>組織／概念</span><span><i class="dot" style="background:var(--work)"></i>作品／改編</span></div></section><aside class="panel detail" id="detail"></aside></div></main><script>
+const N=[
+{id:'book',t:'盜墓筆記',k:'原作',g:'work',x:50,y:6,d:'南派三叔創作的探險懸疑系列，以吳邪追查古墓、家族與身分謎團為主線。'},
+{id:'wu',t:'吳邪',k:'人物',g:'person',x:15,y:20,d:'主角，從觀察與筆記出發，逐步變成主動布局者。'},
+{id:'zhang',t:'張起靈',k:'人物',g:'person',x:42,y:20,d:'神秘探險者；失憶、張家與守門使命是長線謎團。'},
+{id:'pang',t:'王胖子',k:'人物',g:'person',x:70,y:20,d:'鐵三角成員，提供古墓經驗、資源與現實判斷。'},
+{id:'xie',t:'解雨臣',k:'人物',g:'person',x:88,y:20,d:'九門家族後代，連接家族資源、情報與後續行動。'},
+{id:'wu3',t:'吳三省',k:'人物',g:'person',x:10,y:36,d:'吳邪的三叔，與考察隊、古墓和身分謎團密切相關。'},
+{id:'chen',t:'陳文錦',k:'人物',g:'person',x:30,y:36,d:'考察隊與西沙、蛇沼、長生線的重要人物。'},
+{id:'an',t:'阿寧',k:'人物',g:'person',x:51,y:36,d:'探險公司相關行動者；小說與影視設定有差異。'},
+{id:'hei',t:'黑瞎子',k:'人物',g:'person',x:72,y:36,d:'經驗豐富的探險者，與張起靈、解雨臣等人有交集。'},
+{id:'laojiu',t:'老九門',k:'概念',g:'concept',x:12,y:55,d:'長沙九個家族／勢力的歷史框架。'},
+{id:'zhangjia',t:'張家',k:'概念',g:'concept',x:34,y:55,d:'與張起靈身世、家族傳承及青銅門相連。'},
+{id:'wangjia',t:'汪家',k:'概念',g:'concept',x:56,y:55,d:'後續故事中的情報與對立力量，牽動沙海計畫。'},
+{id:'gate',t:'青銅門',k:'概念',g:'concept',x:78,y:55,d:'系列反覆出現的核心意象，與長白山、守門與終極相連。'},
+{id:'ultimate',t:'終極',k:'概念',g:'concept',x:92,y:55,d:'跨越人物與遺跡的最大未解概念，保留多種解讀空間。'},
+{id:'lu',t:'七星魯王宮',k:'事件',g:'event',x:8,y:76,d:'早期古墓冒險，吳邪與鐵三角的入口。'},
+{id:'xi',t:'西沙海底墓',k:'事件',g:'event',x:25,y:76,d:'把海底墓、考察隊與長期身分謎團連在一起。'},
+{id:'qin',t:'秦嶺神樹',k:'事件',g:'event',x:42,y:76,d:'以特殊遺跡、感知錯位與記憶不可靠為特色。'},
+{id:'yun',t:'雲頂天宮',k:'事件',g:'event',x:59,y:76,d:'雪山、張家、青銅門線索集中之處。'},
+{id:'she',t:'蛇沼鬼城',k:'事件',g:'event',x:76,y:76,d:'西王母、考察隊、長生與身分線交會。'},
+{id:'sha',t:'沙海計畫',k:'事件',g:'event',x:92,y:76,d:'吳邪為改變汪家局勢而設計的長期行動。'},
+{id:'old',t:'老九門',k:'改編',g:'work',x:18,y:94,d:'民國前傳式影視作品，聚焦張啟山、二月紅等人物。'},
+{id:'end',t:'終極筆記',k:'改編',g:'work',x:40,y:94,d:'重新整合早期主線，強調鐵三角互動。'},
+{id:'reboot',t:'重啟之極海聽雷',k:'改編',g:'work',x:66,y:94,d:'以後期吳邪與聽雷事件為核心。'},
+{id:'adapt',t:'影視改編群',k:'改編',g:'work',x:88,y:94,d:'不同影視版本共享元素，但不是同一條完全一致的時間線。'}];
+const E=[['book','wu'],['book','zhang'],['book','pang'],['wu','wu3'],['wu','laojiu'],['zhang','zhangjia'],['zhang','gate'],['pang','wu'],['xie','laojiu'],['wu3','chen'],['chen','she'],['hei','zhang'],['laojiu','zhangjia'],['wangjia','sha'],['gate','ultimate'],['zhang','yun'],['wu','lu'],['wu','xi'],['wu','qin'],['zhang','yun'],['chen','she'],['wu','sha'],['book','old'],['book','end'],['book','reboot'],['book','adapt'],['old','laojiu'],['end','zhang'],['reboot','ultimate']];
+const g=document.getElementById('graph'),by=new Map(N.map(n=>[n.id,n]));function pos(n){return{x:n.x/100*g.clientWidth,y:n.y/100*g.clientHeight}}function draw(){g.innerHTML='';for(const[a,b]of E){const A=pos(by.get(a)),B=pos(by.get(b)),l=document.createElement('i');l.className='edge';l.style.left=A.x+'px';l.style.top=A.y+'px';const dx=B.x-A.x,dy=B.y-A.y;l.style.width=Math.hypot(dx,dy)+'px';l.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';g.appendChild(l)}for(const n of N){const el=document.createElement('button');el.className='node '+n.g;el.dataset.id=n.id;el.textContent=n.t;el.style.left=n.x+'%';el.style.top=n.y+'%';el.style.transform='translate(-50%,-50%)';el.onclick=()=>select(n.id);g.appendChild(el)}}function select(id){const n=by.get(id);document.querySelectorAll('.node').forEach(x=>x.classList.toggle('active',x.dataset.id===id));const rel=E.filter(e=>e.includes(id)).map(e=>by.get(e[0]===id?e[1]:e[0]).t).join('、');document.getElementById('detail').innerHTML='<div class="kind">'+n.k+'</div><h2>'+n.t+'</h2><p>'+n.d+'</p><p class="small">相鄰節點：'+(rel||'—')+'</p><p class="small">對應筆記可在 Obsidian 目錄中搜尋同名頁面。</p><p><a href="https://zh.wikipedia.org/wiki/%E7%9B%9C%E5%A2%93%E7%AD%86%E8%A8%98" target="_blank">查看公開來源 ↗</a></p>'}document.getElementById('reset').onclick=()=>{document.querySelectorAll('.node').forEach(x=>x.classList.remove('active'));document.getElementById('detail').innerHTML='<div class="kind">使用方式</div><h2>選一個節點</h2><p>人物、事件、概念與改編作品以不同顏色表示。點選節點後，右側會顯示簡短摘要與相鄰節點。</p>'};draw();select('book');window.addEventListener('resize',draw);
+</script></body></html>

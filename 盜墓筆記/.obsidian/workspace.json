@@ -1,0 +1,223 @@
+{
+  "main": {
+    "id": "cb73152573da03cf",
+    "type": "split",
+    "children": [
+      {
+        "id": "3d1000548e065155",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "9273d7dc5229c1a3",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "知識庫/改編/改編作品總覽.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "改編作品總覽"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "114d8cd4dae6789e",
+    "type": "split",
+    "children": [
+      {
+        "id": "1bd73cdf8af92aa5",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "20a8a8471def0cc4",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "檔案瀏覽器"
+            }
+          },
+          {
+            "id": "3adfed29cb6b2838",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "搜尋"
+            }
+          },
+          {
+            "id": "0a6b7956800664b3",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "書籤"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "7c2d0b44bf47ec3f",
+    "type": "split",
+    "children": [
+      {
+        "id": "30d170661832eb42",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "be8d0194eb8f6f13",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "知識庫/改編/改編作品總覽.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "反向連結"
+            }
+          },
+          {
+            "id": "084a5551ea52404d",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "知識庫/改編/改編作品總覽.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "對外連結"
+            }
+          },
+          {
+            "id": "db3ae11d464da991",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "標籤"
+            }
+          },
+          {
+            "id": "6f6e81ece7c486b2",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "所有屬性"
+            }
+          },
+          {
+            "id": "e04aa1285ad3ccd2",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "知識庫/改編/改編作品總覽.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "大綱"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:開啟快速切換": false,
+      "graph:查看關聯圖": false,
+      "canvas:建立新畫布": false,
+      "daily-notes:開啟今天的每日筆記": false,
+      "templates:插入模板": false,
+      "command-palette:開啟命令面板": false,
+      "bases:建立新的 base": false
+    }
+  },
+  "active": "9273d7dc5229c1a3",
+  "lastOpenFiles": [
+    "知識庫/人物/阿寧.md",
+    "知識庫/人物/人物總覽.md",
+    "開始閱讀.md",
+    "README.md",
+    "報告_盜墓筆記_詳細版.md",
+    "報告_盜墓筆記.md",
+    "知識庫/組織與概念/蛇眉銅魚.md",
+    "知識庫/人物/西王母.md",
+    "知識庫/改編/改編差異對照表.md",
+    "知識庫/改編/改編作品總覽.md",
+    "知識庫/改編/老九門_2016網劇.md",
+    "知識庫/人物/吳三省.md",
+    "知識庫/人物/王胖子.md",
+    "知識庫/事件/蛇沼鬼城.md",
+    "知識庫/事件/雲頂天宮.md",
+    "知識庫/事件/聽雷事件.md",
+    "知識庫/人物/潘子.md",
+    "知識庫/人物/霍秀秀.md",
+    "知識庫/組織與概念/老九門.md",
+    "知識庫/事件/七星魯王宮.md",
+    "知識庫/人物/汪藏海.md",
+    "盜墓筆記_詳細關係圖.html",
+    "知識庫/改編/雲頂天宮_2021網劇.md",
+    "知識庫/改編/重啟之極海聽雷_2020網劇.md",
+    "知識庫/改編/終極筆記_2020網劇.md",
+    "知識庫/改編/沙海_2018網劇.md",
+    "知識庫/改編/怒海潛沙與秦嶺神樹_2019網劇.md",
+    "未命名 1",
+    "未命名"
+  ]
+}
