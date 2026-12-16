@@ -1,79 +1,66 @@
-# 食算｜AI 食物熱量辨識 App
+# 食算｜AI 飲食紀錄與 Obsidian
 
-這是一個可在電腦與手機瀏覽器使用的最小完整專案：上傳食物照片後，由 CGU LLM Gateway 的多模態模型估算熱量與三大營養素。
+在瀏覽器上傳餐點或冰箱照片，透過 CGU LLM Gateway 的多模態模型估算營養，並可把每次結果存成 Obsidian Vault 裡的 Markdown 日記。
 
-## Windows 啟動方式
+## 啟動
 
-### 1. 安裝 Node.js
-
-請先安裝 Node.js 18 以上版本。安裝完成後，請關閉目前的 PowerShell，再開一個新的 PowerShell，確認：
-
-```powershell
-node --version
-npm --version
-```
-
-兩個指令都應該顯示版本號。
-
-### 2. 切換到專案資料夾
-
-PowerShell 預設可能在 `C:\Windows\System32`，必須先切換資料夾：
+需要 Node.js 18 以上版本。
 
 ```powershell
 Set-Location "C:\Users\USER\Documents\ChatGPT\食物app"
-Get-ChildItem
-```
-
-你應該會看到 `package.json`、`server.js` 和 `public` 資料夾。
-
-### 3. 安裝套件
-
-```bash
 npm install
+Copy-Item .env.example .env
 ```
 
-### 4. 設定 CGU API Key
-
-在專案資料夾內複製 `.env.example` 為 `.env`：
+在 `.env` 設定 `CGU_API_KEY` 後啟動：
 
 ```powershell
-Copy-Item .env.example .env
-notepad .env
-```
-
-將 `CGU_API_KEY` 改成你的實際金鑰：
-
-```env
-CGU_API_KEY=你的實際_API_KEY
-```
-
-不要把 `.env` 上傳到 GitHub 或分享給別人。
-
-### 5. 啟動
-
-```bash
 npm run dev
 ```
 
-開啟 <http://localhost:3000>。手機要在同一個 Wi-Fi 使用時，可將 `localhost` 改成執行這台電腦的區域網路 IP。
+瀏覽 <http://localhost:3000>。
 
-## 技術說明
+### 用手機開啟
 
-- 前端：原生 HTML / CSS / JavaScript，響應式設計，不需要建置工具。
-- 後端：Node.js + Express + Multer。
-- AI：CGU LLM Gateway `/v1/chat/completions`，預設模型為 `gemma-4-26b-a4b-it`。
-- API Key 僅由後端讀取，瀏覽器不會接觸金鑰。
-- 歷史紀錄只存在目前瀏覽器的 localStorage。
+1. 電腦和手機連上同一個 Wi-Fi（訪客網路可能會阻擋裝置互連）。
+2. 啟動 `npm run dev` 後，看 PowerShell 顯示的區域網路網址，例如 `http://192.168.1.23:3000`。
+3. 在手機瀏覽器輸入該網址即可使用；若 Windows 防火牆詢問，允許 Node.js 在「私人網路」通訊。
 
-熱量與營養素是影像模型的估算值，僅供日常飲食參考。
+若啟動訊息沒列出網址，可在電腦 PowerShell 執行 `ipconfig`，找目前 Wi-Fi 介面的「IPv4 位址」，再在手機開啟 `http://電腦的IPv4位址:3000`。電腦需保持開機且 app 正在執行。此方式適合家中/辦公室同一網路，不會自動公開到網際網路。
 
-## 《盜墓筆記》詳細版資料
+手機可拍照或選擇相簿圖片上傳。手機透過區域網路 HTTP 開啟時，部分瀏覽器會限制語音輸入或直接寫入 Obsidian 資料夾；仍可打字補充，並下載 Markdown 後從 Obsidian 匯入。
 
-完整的《盜墓筆記》Obsidian 知識庫已放在 [`盜墓筆記/`](./盜墓筆記/) 資料夾，包含：
+### 部署到雲端（電腦關機時仍可使用）
 
-- 原作閱讀順序、人物總覽與事件時間線
-- 人物、作品、事件、組織與核心概念筆記
-- 電視劇、網劇與電影改編比較
-- 離線互動關係圖：[`盜墓筆記/盜墓筆記_詳細關係圖.html`](./盜墓筆記/盜墓筆記_詳細關係圖.html)
+專案已附 `render.yaml`，可用 Render Blueprint 部署成公開網站：
 
-用 Obsidian 開啟 `盜墓筆記/` 即可瀏覽內部連結。
+1. 將專案推送到你自己的 GitHub repository（不要提交 `.env`；`.gitignore` 已排除）。
+2. 在 Render 選擇 **New → Blueprint**，連結該 repository 並套用 `render.yaml`。
+3. 在 Render 要求的 `CGU_API_KEY` 欄位填入 Gateway 金鑰，再完成部署。
+4. 部署完成後使用 Render 提供的 `https://…onrender.com` 網址，任何持有網址的人都可開啟。
+
+目前這份工作區尚未連結 GitHub repository 或 Render 帳戶，因此還沒有雲端網址；完成第 1–3 步後，Render 才會建立持續運行的服務。
+
+這是 Render 免費方案，閒置時可能休眠，首次開啟需等待服務喚醒。雲端部署不需要家中電腦保持開機，但雲端服務必須維持運行。每個瀏覽器的飲食紀錄與設定存在該裝置的 localStorage，並不會在不同手機/電腦間自動同步。請只把 `.env` 裡的 API 金鑰填入 Render 的環境變數，不要放進 GitHub。
+
+## 功能
+
+- 餐點照片分析：估算熱量、蛋白質、碳水、脂肪、纖維、糖、鈉與飽和脂肪，辨識烹調方式、可見的包裝營養標示、可能的高鈉/低纖維提醒與調整建議。
+- 份量與烹調提醒：模型會尋找餐盤、筷子等可見參照物，並註明單張照片無法準確推算體積、重量或隱藏用油。
+- 補件與修正：輸入或使用瀏覽器語音辨識補充份量、配料、烹調、忌口等資訊，讓文字模型更新當餐估算。
+- 冰箱食譜：切換模式並拍下冰箱/備料食材，取得食材摘要與一份簡單食譜。
+- 個人設定和當日摘要：目標、活動量、每日熱量參考值、運動消耗、過敏/忌口保存在本機瀏覽器；分析時會連同照片和當日紀錄摘要送至已設定的 CGU AI 服務。預算是簡單差額，不是精確能量消耗或體重預測。
+- 餐別、飽足感與時間序列：可記錄早餐/午餐/晚餐/點心/宵夜和餐後飽足感，彙整最近 7 天記錄天數、已記錄日平均熱量及晚間進食筆數。可另記每日體重，僅比較輸入數值，不以不完整飲食紀錄預測未來體態。
+- 點餐輔助：輸入菜單選項，取得依照當日已記錄餐點、目標和忌口整理的粗略比較。
+- Obsidian：點選「連結 Obsidian Vault」選擇 Vault 資料夾，結果可直接寫入其下的 `食算日記/`；檔案包含 YAML frontmatter、營養資料、份量、烹調提醒、組成、建議及標籤。若瀏覽器不支援資料夾授權，可按「下載 Obsidian Markdown」再手動移入 Vault。
+
+## 技術與資料
+
+- 前端：原生 HTML / CSS / JavaScript；單機紀錄和偏好保存在 localStorage。
+- 後端：Node.js + Express + Multer；圖片只在請求期間留在記憶體，沒有伺服器端歷史資料庫。
+- AI：CGU Gateway `/v1/chat/completions`，預設 Spark 多模態模型 `gemma-4-26b-a4b-it`。API Key 只由後端讀取。
+- Obsidian 寫入使用瀏覽器 File System Access API。部分瀏覽器/安全來源可能不支援；仍能下載 Markdown 匯入 Vault。瀏覽器會依自己的資料夾權限提示管理授權。
+- 語音補充使用瀏覽器 Web Speech API；可用性與辨識服務依瀏覽器而異，也可直接鍵入。
+- 目前未接深度感測、條碼資料庫或外部營養知識庫；模型僅讀取照片裡看得見的文字，不會解碼商品條碼。血糖趨勢、平台期偵測和精確的體重預測也不以稀疏飲食照片推斷。
+
+估算只供日常參考，不可取代營養師、醫師或食品包裝上可核對的營養標示。過敏警示也無法保證辨識隱藏成分或交叉污染。

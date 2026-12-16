@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f8f4" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>食算｜AI 食物熱量辨識</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,51 +15,89 @@
   <body>
     <header class="topbar">
       <a class="brand" href="/" aria-label="食算首頁"><span class="brand-mark">✦</span><span>食算</span></a>
-      <span class="status-pill"><span class="status-dot"></span>AI 線上</span>
+      <div class="top-actions"><button id="settingsButton" class="outline-button" type="button">個人設定</button><span class="status-pill"><span class="status-dot"></span>AI 線上</span></div>
     </header>
 
     <main class="shell">
       <section class="hero">
-        <div>
-          <p class="eyebrow">SMART NUTRITION</p>
-          <h1>今天吃了什麼？<br /><span>讓照片告訴你。</span></h1>
-          <p class="hero-copy">上傳餐點照片，AI 會快速估算熱量與主要營養素，讓每一餐都更有感。</p>
-        </div>
+        <div><p class="eyebrow">SMART NUTRITION</p><h1>今天吃了什麼？<br /><span>讓照片告訴你。</span></h1><p class="hero-copy">上傳餐點照片，AI 會估算熱量與主要營養素，讓每一餐都更有感。</p></div>
         <div class="hero-orb" aria-hidden="true"><span>🥗</span></div>
       </section>
 
+      <details class="advanced-tools">
+        <summary><span><strong>飲食總覽與更多工具</strong><small>每日攝取、趨勢、體重與外食建議</small></span><span class="advanced-chevron" aria-hidden="true">⌄</span></summary>
+      <section class="daily-card">
+        <div class="daily-heading"><div><p class="eyebrow">TODAY</p><h2>今日攝取概覽</h2></div><strong id="dailyDate"></strong></div>
+        <div class="daily-stats" id="dailyStats"></div>
+        <p class="daily-hint" id="dailyHint">設定每日目標後，可查看預算估算。</p>
+        <div class="exercise-row"><label for="exerciseCalories">今日運動消耗（kcal，可參考穿戴裝置）</label><input id="exerciseCalories" type="number" min="0" max="3000" placeholder="0" /><button id="saveExercise" class="outline-button" type="button">更新預算</button></div>
+      </section>
+
+      <section class="trend-card">
+        <div class="trend-heading"><div><p class="eyebrow">PATTERNS</p><h2>飲食趨勢與體重</h2></div><span class="muted">只根據你輸入的資料整理</span></div>
+        <div id="weeklySummary" class="weekly-summary"></div>
+        <p id="patternNudge" class="pattern-nudge" aria-live="polite"></p>
+        <div class="weight-row"><label for="weightInput">今日體重（kg）</label><input id="weightInput" type="number" min="20" max="400" step="0.1" placeholder="輸入後記錄" /><button id="saveWeight" class="outline-button" type="button">記錄體重</button></div>
+        <p id="weightSummary" class="trend-hint">輸入數筆體重後，這裡會顯示近期變化方向；不會推算確切體態。</p>
+      </section>
+
+      <section class="card advice-card">
+        <div class="section-heading"><div><p class="eyebrow">CHOOSE WELL</p><h2>外食點餐建議</h2></div><span class="heading-icon">⌁</span></div>
+        <p class="muted">貼上餐廳菜單或幾個餐點選項，依今日紀錄、目標與忌口整理客製化選法。</p>
+        <textarea id="menuOptions" rows="3" placeholder="例如：雞腿便當、牛肉麵、鮭魚沙拉，飲料有無糖茶和半糖紅茶"></textarea>
+        <button id="getAdvice" class="primary-button" type="button"><span>幫我比較選項</span><span>→</span></button>
+        <div id="adviceResult" class="advice-result hidden"></div>
+      </section>
+      </details>
+
       <section class="workspace-grid">
         <div class="card upload-card">
-          <div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>上傳餐點照片</h2></div><span class="heading-icon">↗</span></div>
+          <div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>開始分析</h2></div><span class="heading-icon">↗</span></div>
+          <div class="mode-switch" role="group" aria-label="分析模式"><button class="mode-button active" data-mode="meal" type="button">餐點紀錄</button><button class="mode-button" data-mode="fridge" type="button">冰箱食材 / 食譜</button></div>
+          <p id="modeHelp" class="mode-help">拍下餐點；包裝正反面或營養標示拍清楚一點，可協助營養標示估讀。</p>
           <label class="dropzone" id="dropzone" for="fileInput">
             <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
-            <div id="uploadPrompt" class="upload-prompt">
-              <span class="upload-icon">↑</span>
-              <strong>點擊上傳或拖曳照片到這裡</strong>
-              <small>支援 JPG、PNG、WEBP，最大 10MB</small>
-            </div>
-            <div id="previewWrap" class="preview-wrap hidden"><img id="preview" alt="待辨識的餐點照片" /><button id="removeImage" class="remove-button" type="button" aria-label="移除照片">×</button></div>
+            <div id="uploadPrompt" class="upload-prompt"><span class="upload-icon">↑</span><strong>點擊上傳或拖曳照片到這裡</strong><small>支援 JPG、PNG、WEBP，最大 10MB</small></div>
+            <div id="previewWrap" class="preview-wrap hidden"><img id="preview" alt="待辨識的照片" /><button id="removeImage" class="remove-button" type="button" aria-label="移除照片">×</button></div>
           </label>
+          <label class="field-label" for="detailsInput">補充份量、配料、烹調或目標</label>
+          <div class="voice-row"><textarea id="detailsInput" rows="3" placeholder="例如：這碗滷肉飯少飯、加一顆滷蛋；醬汁沒有吃完。也可描述忌口或食材。"></textarea><button id="voiceButton" class="voice-button" type="button" aria-label="語音輸入" title="語音輸入">🎙️</button></div>
+          <p id="voiceStatus" class="muted voice-status" aria-live="polite"></p>
+          <details class="meal-meta"><summary>記錄餐別、時間與飽足感</summary><div class="meal-meta-content"><div class="meal-feedback-row"><label class="field-label" for="mealType">餐別</label><select id="mealType"><option value="未指定">未指定</option><option value="早餐">早餐</option><option value="午餐">午餐</option><option value="晚餐">晚餐</option><option value="點心">點心</option><option value="宵夜">宵夜</option></select><label class="field-label" for="fullnessInput">餐後飽足感</label><select id="fullnessInput"><option value="">未記錄</option><option value="1">1 · 還很餓</option><option value="2">2 · 有點餓</option><option value="3">3 · 剛好</option><option value="4">4 · 偏飽</option><option value="5">5 · 太飽</option></select></div><label class="field-label" for="consumedAt">用餐日期與時間（可補記）</label><input id="consumedAt" class="datetime-input" type="datetime-local" /></div></details>
           <button id="analyzeButton" class="primary-button" type="button" disabled><span>開始 AI 辨識</span><span>→</span></button>
-          <p class="privacy-note">🔒 照片只會暫存於本次分析，不會保存到伺服器。</p>
+          <p class="privacy-note">🔒 照片、你提供的偏好與當日摘要會送至 CGU AI 分析；伺服器不保存照片或飲食紀錄。</p>
         </div>
 
         <div class="card result-card" id="resultCard">
-          <div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>辨識結果</h2></div><span class="heading-icon">✦</span></div>
-          <div id="emptyResult" class="empty-result"><div class="empty-illustration">◌</div><strong>等待你的餐點照片</strong><p>分析完成後，結果會顯示在這裡</p></div>
-          <div id="loadingResult" class="loading-result hidden"><div class="spinner"></div><strong>AI 正在分析你的餐點…</strong><p>通常需要 5–15 秒，請稍候</p></div>
+          <div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>分析結果</h2></div><span class="heading-icon">✦</span></div>
+          <div id="emptyResult" class="empty-result"><div class="empty-illustration">◌</div><strong>等待你的照片</strong><p>分析完成後，營養估算與建議會顯示在這裡</p></div>
+          <div id="loadingResult" class="loading-result hidden"><div class="spinner"></div><strong>AI 正在分析…</strong><p>通常需要 5–15 秒，請稍候</p></div>
           <div id="resultContent" class="result-content hidden"></div>
           <div id="errorMessage" class="error-message hidden"></div>
         </div>
       </section>
 
       <section class="history-section" id="historySection">
-        <div class="history-heading"><div><p class="eyebrow">RECENT</p><h2>最近紀錄</h2></div><button id="clearHistory" class="text-button" type="button">清除紀錄</button></div>
+        <div class="history-heading"><div><p class="eyebrow">RECENT</p><h2>最近紀錄</h2></div><div class="history-actions"><button id="syncObsidian" class="outline-button" type="button">連結 Obsidian Vault</button><button id="clearHistory" class="text-button" type="button">清除紀錄</button></div></div>
+        <p id="obsidianStatus" class="obsidian-status" aria-live="polite">選擇本機 Vault 資料夾後，每筆餐點可另存為一篇 Markdown 日記。</p>
         <div id="historyList" class="history-list"><p class="muted">完成第一次辨識後，紀錄會出現在這裡。</p></div>
       </section>
-      <p class="disclaimer">※ AI 熱量為估算值，僅供日常飲食參考，不取代專業營養諮詢。</p>
+      <p class="disclaimer">※ 熱量、重量與營養素為照片推估，單張照片無法確認隱藏用油或精確份量；不取代專業營養諮詢。</p>
     </main>
     <footer>食算 · Smart Nutrition · Powered by CGU AI</footer>
+
+    <dialog id="settingsDialog" class="settings-dialog">
+      <form method="dialog" id="settingsForm">
+        <div class="dialog-heading"><div><p class="eyebrow">YOUR PREFERENCES</p><h2>個人設定</h2></div><button class="close-button" value="cancel" aria-label="關閉">×</button></div>
+        <p class="muted">設定保存在這個瀏覽器；分析餐點時，飲食偏好和當日紀錄摘要會連同照片送至已設定的 CGU AI 服務。</p>
+        <label class="field-label" for="goalSelect">飲食目標</label><select id="goalSelect"><option value="maintain">維持體重</option><option value="lose">減脂（溫和）</option><option value="gain">增肌</option></select>
+        <label class="field-label" for="activitySelect">平日活動量</label><select id="activitySelect"><option value="sedentary">久坐為主</option><option value="light">輕度活動</option><option value="moderate">中度活動</option><option value="high">高度活動</option></select>
+        <label class="field-label" for="calorieTarget">每日熱量目標（kcal，可留空）</label><input id="calorieTarget" type="number" min="500" max="6000" placeholder="例如 2000" />
+        <label class="field-label" for="dietRestrictions">飲食偏好、過敏與忌口</label><textarea id="dietRestrictions" rows="3" placeholder="例如：花生過敏、素食、乳糖不耐"></textarea>
+        <label class="field-label" for="noteFolder">Obsidian 日記資料夾名稱</label><input id="noteFolder" type="text" placeholder="食算日記" />
+        <div class="dialog-actions"><button class="outline-button" value="cancel">取消</button><button id="saveSettings" class="primary-button" value="save">儲存設定</button></div>
+      </form>
+    </dialog>
     <script src="/app.js" defer></script>
   </body>
 </html>

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: shisuan-food-app
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: CGU_MODEL
+        value: gemma-4-26b-a4b-it
+      - key: CGU_API_KEY
+        sync: false
