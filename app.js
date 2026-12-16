@@ -66,6 +66,23 @@ function clearFile() {
 
 function showError(message) { errorMessage.textContent = message; errorMessage.classList.remove('hidden'); }
 function clearError() { errorMessage.classList.add('hidden'); errorMessage.textContent = ''; }
+async function readApiJSON(response, task) {
+  const body = await response.text();
+  let data;
+  try { data = JSON.parse(body); }
+  catch {
+    if (response.status >= 500) throw new Error(`${task}服務暫時無法回應（HTTP ${response.status}）。請稍後重試；照片仍在畫面中。`);
+    throw new Error(`${task}服務回傳了非預期內容（HTTP ${response.status}）。請重新整理頁面後再試。`);
+  }
+  if (!response.ok) throw new Error(data.error || `${task}失敗（HTTP ${response.status}）。`);
+  return data;
+}
+function friendlyApiError(error, task) {
+  if (error instanceof TypeError || /failed to fetch|networkerror/i.test(error?.message || '')) {
+    return `${task}服務目前無法連線，請確認網路後重試；照片仍在畫面中。`;
+  }
+  return error?.message || `${task}失敗，請稍後再試。`;
+}
 function setView(view) {
   emptyResult.classList.toggle('hidden', view !== 'empty');
   loadingResult.classList.toggle('hidden', view !== 'loading');
@@ -325,7 +342,7 @@ async function lookupBarcode() {
   if (!/^\d{8,14}$/.test(code)) { output.textContent = '請輸入 8–14 位數商品條碼。'; return; }
   button.disabled = true;
   try {
-    const response = await fetch(`/api/barcode/${encodeURIComponent(code)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error || '查詢失敗');
+    const response = await fetch(`/api/barcode/${encodeURIComponent(code)}`); const data = await readApiJSON(response, '條碼查詢');
     const product = data.product; const nutrition = product.per100g || {}; window.lastBarcodeProduct = { product, nutrition };
     const rows = [['熱量', nutrition.calories, 'kcal'], ['蛋白質', nutrition.protein, 'g'], ['碳水', nutrition.carbs, 'g'], ['脂肪', nutrition.fat, 'g'], ['纖維', nutrition.fiber, 'g'], ['糖', nutrition.sugar, 'g'], ['鈉', nutrition.sodium, 'mg'], ['飽和脂肪', nutrition.saturatedFat, 'g']];
     const missingLabels = rows.filter(([, value]) => value == null).map(([label]) => label);
@@ -341,7 +358,7 @@ async function lookupBarcode() {
       renderResult({ dishName: product.name, source: 'barcode', confidence: 0, calories, protein: portionValue('protein'), carbs: portionValue('carbs'), fat: portionValue('fat'), fiber: portionValue('fiber'), sugar: portionValue('sugar'), sodium: portionValue('sodium'), saturatedFat: portionValue('saturatedFat'), serving: product.servingSize || `約 ${serving} g（按每 100 g 換算）`, servingGrams: isVolumeServing ? 0 : serving, cookingMethod: '包裝食品', volumeEstimate: '營養資料來自 Open Food Facts，請核對包裝標示', referenceObjects: [], hiddenCaloriesNote: '', note: `${missingNote}商品資料可能不完整或過時，以商品實際營養標示為準。`, labelFound: true, labelData: `${data.source} 條碼 ${product.code}：${product.name}；依每 100 g 資料按 ${serving}${isVolumeServing ? ' ml' : ' g'} 換算。${missingNote}`, items: [{ name: product.name, amount: product.servingSize || `${serving} g`, calories: calories ?? '未提供' }], logType: 'meal', mealType: $('#mealType').value, fullness: Number($('#fullnessInput').value) || null });
       document.querySelector('.workspace-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-  } catch (error) { output.textContent = error.message; }
+  } catch (error) { output.textContent = friendlyApiError(error, '條碼查詢'); }
   finally { button.disabled = false; }
 }
 
@@ -433,11 +450,10 @@ async function analyze() {
   formData.append('diary', JSON.stringify(history().filter((entry) => (entry.day || localDay(entry.timestamp)) === today()).slice(0, 12).map(({ dishName, calories, protein, fiber, timestamp }) => ({ dishName, calories, protein, fiber, timestamp }))));
   try {
     const response = await fetch('/api/analyze', { method: 'POST', body: formData });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || '辨識失敗');
+    const data = await readApiJSON(response, '照片辨識');
     renderResult({ ...data.result, logType: mode, mealType: $('#mealType').value, fullness: Number($('#fullnessInput').value) || null });
   } catch (error) {
-    setView('empty'); showError(error.message || '辨識失敗，請稍後再試。');
+    setView('empty'); showError(friendlyApiError(error, '照片辨識'));
   } finally {
     analyzeButton.disabled = !selectedFile;
     analyzeButton.querySelector('span').textContent = '開始 AI 辨識';
@@ -452,12 +468,11 @@ async function refineResult() {
   button.disabled = true; button.textContent = '修正中…'; clearError();
   try {
     const response = await fetch('/api/refine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ result: lastResult, details, profile: profile(), diary: history().slice(0, 12) }) });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || '修正失敗');
+    const data = await readApiJSON(response, '估算修正');
     renderResult(data.result, { persist: false });
     updateHistory(data.result);
     $('#detailsInput').value = [$('#detailsInput').value.trim(), details].filter(Boolean).join('；');
-  } catch (error) { showError(error.message); }
+  } catch (error) { showError(friendlyApiError(error, '估算修正')); }
   finally { const current = $('#refineButton'); if (current) { current.disabled = false; current.textContent = '更新估算'; } }
 }
 
@@ -539,12 +554,11 @@ async function getDiningAdvice() {
   try {
     const diary = history().filter((entry) => (entry.day || localDay(entry.timestamp)) === today());
     const response = await fetch('/api/advice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ options, profile: profile(), diary }) });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || '無法產生建議');
+    const data = await readApiJSON(response, '點餐建議');
     const advice = data.advice || {};
     const cards = Array.isArray(advice.options) ? advice.options : [];
     output.innerHTML = `<p class="advice-summary">${escapeHtml(advice.summary || '以下是根據你提供選項整理的參考。')}</p>${cards.map((item, index) => `<article class="advice-option"><strong>${index + 1}. ${escapeHtml(item.name || '餐點選項')}</strong><span>${Number(item.calories) ? `${Number(item.calories)} kcal` : '熱量未能估算'}${Number(item.protein) ? ` · 蛋白質 ${Number(item.protein)} g` : ''}${Number(item.fiber) ? ` · 纖維 ${Number(item.fiber)} g` : ''}</span><p>${escapeHtml(item.why || '')}</p>${item.adjustments?.length ? `<small>可調整：${item.adjustments.map(escapeHtml).join('、')}</small>` : ''}</article>`).join('')}${advice.remainingBudgetKcal !== null && advice.remainingBudgetKcal !== undefined ? `<p class="trend-hint">參考剩餘預算：${Number(advice.remainingBudgetKcal)} kcal</p>` : ''}<p class="trend-hint">${escapeHtml(advice.caveat || '營養為估值，實際會因店家份量和料理方式改變。')}</p>`;
-  } catch (error) { output.textContent = error.message; }
+  } catch (error) { output.textContent = friendlyApiError(error, '點餐建議'); }
   finally { button.disabled = false; button.querySelector('span').textContent = '幫我比較選項'; }
 }
 
