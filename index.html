@@ -6,6 +6,10 @@
     <meta name="theme-color" content="#f7f8f4" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="食算" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/food.svg" type="image/svg+xml" />
     <title>食算｜AI 食物熱量辨識</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,7 +19,7 @@
   <body>
     <header class="topbar">
       <a class="brand" href="/" aria-label="食算首頁"><span class="brand-mark">✦</span><span>食算</span></a>
-      <div class="top-actions"><button id="settingsButton" class="outline-button" type="button">個人設定</button><span class="status-pill"><span class="status-dot"></span>AI 線上</span></div>
+      <div class="top-actions"><button id="quickCaptureButton" class="outline-button" type="button">📷 快速拍餐</button><div class="top-action-with-hint"><button id="installButton" class="outline-button" type="button">安裝 app</button><small id="installHelp" class="install-help hidden" aria-live="polite"></small></div><button id="settingsButton" class="outline-button" type="button">個人設定</button><span class="status-pill"><span class="status-dot"></span>AI 線上</span></div>
     </header>
 
     <main class="shell">
@@ -48,6 +52,28 @@
         <button id="getAdvice" class="primary-button" type="button"><span>幫我比較選項</span><span>→</span></button>
         <div id="adviceResult" class="advice-result hidden"></div>
       </section>
+
+      <section class="card shopping-card">
+        <div class="section-heading"><div><p class="eyebrow">SHOPPING LIST</p><h2>食譜與購物清單</h2></div><span class="heading-icon">▤</span></div>
+        <p class="muted">把最近食譜食材加入清單，也可自行增刪；勾選狀態會保存在這台裝置。</p>
+        <div class="shopping-controls"><button id="addRecipeIngredients" class="outline-button" type="button">加入最近食譜食材</button><input id="shoppingInput" type="text" placeholder="新增食材，例如：雞蛋 2 顆" /><button id="addShoppingItem" class="outline-button" type="button">新增</button></div>
+        <div id="shoppingList" class="shopping-list"></div>
+      </section>
+
+      <section class="card report-card">
+        <div class="section-heading"><div><p class="eyebrow">REVIEW</p><h2>飲食回顧與週報</h2></div><span class="heading-icon">◷</span></div>
+        <p id="reportSummary" class="muted">依照本機已記錄的餐點彙整，數字會受漏記和照片估算誤差影響。</p>
+        <div id="weeklyBars" class="weekly-bars"></div>
+        <div class="report-actions"><button id="dailyReportButton" class="outline-button" type="button">匯出今日回顧</button><button id="weeklyReportButton" class="outline-button" type="button">匯出近七日週報</button></div>
+      </section>
+
+      <section class="card barcode-card">
+        <div class="section-heading"><div><p class="eyebrow">PACKAGED FOOD</p><h2>條碼查食品資料</h2></div><span class="heading-icon">▦</span></div>
+        <p class="muted">掃描或輸入包裝條碼，查詢 Open Food Facts 商品資料庫。查不到時仍可拍攝營養標示交由 AI 估讀。</p>
+        <div class="barcode-controls"><input id="barcodeInput" type="text" inputmode="numeric" autocomplete="off" placeholder="輸入 8–14 位數條碼" /><button id="lookupBarcode" class="outline-button" type="button">查詢</button><button id="scanBarcode" class="outline-button" type="button">開啟相機掃描</button></div>
+        <div id="barcodeScanner" class="barcode-scanner hidden"><video id="barcodeVideo" playsinline muted></video><button id="stopScanner" class="text-button" type="button">關閉相機</button></div>
+        <div id="barcodeResult" class="barcode-result hidden"></div>
+      </section>
       </details>
 
       <section class="workspace-grid">
@@ -56,10 +82,11 @@
           <div class="mode-switch" role="group" aria-label="分析模式"><button class="mode-button active" data-mode="meal" type="button">餐點紀錄</button><button class="mode-button" data-mode="fridge" type="button">冰箱食材 / 食譜</button></div>
           <p id="modeHelp" class="mode-help">拍下餐點；包裝正反面或營養標示拍清楚一點，可協助營養標示估讀。</p>
           <label class="dropzone" id="dropzone" for="fileInput">
-            <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
+            <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" />
             <div id="uploadPrompt" class="upload-prompt"><span class="upload-icon">↑</span><strong>點擊上傳或拖曳照片到這裡</strong><small>支援 JPG、PNG、WEBP，最大 10MB</small></div>
             <div id="previewWrap" class="preview-wrap hidden"><img id="preview" alt="待辨識的照片" /><button id="removeImage" class="remove-button" type="button" aria-label="移除照片">×</button></div>
           </label>
+          <input id="quickCaptureInput" class="hidden" type="file" accept="image/*" capture="environment" />
           <label class="field-label" for="detailsInput">補充份量、配料、烹調或目標</label>
           <div class="voice-row"><textarea id="detailsInput" rows="3" placeholder="例如：這碗滷肉飯少飯、加一顆滷蛋；醬汁沒有吃完。也可描述忌口或食材。"></textarea><button id="voiceButton" class="voice-button" type="button" aria-label="語音輸入" title="語音輸入">🎙️</button></div>
           <p id="voiceStatus" class="muted voice-status" aria-live="polite"></p>

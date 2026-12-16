@@ -27,6 +27,9 @@ let activeHistoryId = null;
 let lastTimestamp = null;
 let directoryHandle = null;
 let recognition = null;
+let pendingInstallPrompt = null;
+let barcodeStream = null;
+let barcodeScanFrame = null;
 
 const readJSON = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
@@ -53,6 +56,7 @@ function setFile(file) {
 function clearFile() {
   selectedFile = null;
   fileInput.value = '';
+  $('#quickCaptureInput').value = '';
   if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
   preview.src = '';
   previewWrap.classList.add('hidden');
@@ -67,7 +71,7 @@ function setView(view) {
   loadingResult.classList.toggle('hidden', view !== 'loading');
   resultContent.classList.toggle('hidden', view !== 'result');
 }
-const itemRow = (label, value, unit = 'g') => `<div class="macro"><p>${label}</p><strong>${value}</strong> <span>${unit}</span></div>`;
+const itemRow = (label, value, unit = 'g') => `<div class="macro"><p>${label}</p><strong>${value == null || value === '' ? '—' : escapeHtml(value)}</strong> <span>${unit}</span></div>`;
 
 function renderResult(result, { persist = true } = {}) {
   result = {
@@ -85,19 +89,31 @@ function renderResult(result, { persist = true } = {}) {
   const recipe = result.recipeSteps?.length ? `<div class="recipe-block"><h4>${escapeHtml(result.recipeTitle || '簡易食譜')} · 約 ${result.prepMinutes || '—'} 分鐘</h4><p><strong>食材：</strong>${result.recipeIngredients.map(escapeHtml).join('、')}</p><ol>${result.recipeSteps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol></div>` : '';
   const label = result.labelFound ? `<p class="result-note"><strong>包裝標示估讀：</strong>${escapeHtml(result.labelData || '有發現標示，請對照包裝確認數字。')}</p>` : '';
   resultContent.innerHTML = `
-    <div class="result-title-row"><div><h3>${escapeHtml(result.dishName)}</h3><p class="serving">${result.mealType && result.mealType !== '未指定' ? `${escapeHtml(result.mealType)} · ` : ''}${escapeHtml(result.serving)}${result.servingGrams ? ` · 約 ${result.servingGrams} g` : ''}${result.fullness ? ` · 飽足 ${result.fullness}/5` : ''}</p></div><span class="confidence">影像信心 ${result.confidence}%</span></div>
-    <div class="calorie-main"><strong>${result.calories}</strong><span>kcal 估算</span></div>
+    <div class="result-title-row"><div><h3>${escapeHtml(result.dishName)}</h3><p class="serving">${result.mealType && result.mealType !== '未指定' ? `${escapeHtml(result.mealType)} · ` : ''}${escapeHtml(result.serving)}${result.servingGrams ? ` · 約 ${result.servingGrams} g` : ''}${result.fullness ? ` · 飽足 ${result.fullness}/5` : ''}</p></div><span class="confidence">${result.source === 'barcode' ? '條碼商品資料' : `影像信心 ${result.confidence}%`}</span></div>
+    <div class="calorie-main"><strong>${result.calories == null ? '—' : escapeHtml(result.calories)}</strong><span>${result.calories == null ? '熱量資料未提供' : 'kcal 估算'}</span></div>
     <div class="macro-grid">${itemRow('蛋白質', result.protein)}${itemRow('碳水', result.carbs)}${itemRow('脂肪', result.fat)}${itemRow('膳食纖維', result.fiber)}${itemRow('糖', result.sugar)}${itemRow('飽和脂肪', result.saturatedFat)}</div>
-    <div class="sodium-row"><strong>鈉</strong><span>${result.sodium} mg</span></div>
+    <div class="sodium-row"><strong>鈉</strong><span>${result.sodium == null ? '—' : escapeHtml(result.sodium)} mg</span></div>
     <div class="cooking-row"><strong>烹調推測：</strong>${escapeHtml(result.cookingMethod || '未能確認')}</div>
     ${result.volumeEstimate ? `<p class="volume-note"><strong>份量 / 參照物：</strong>${escapeHtml(result.volumeEstimate)}${result.referenceObjects?.length ? ` · 看見 ${result.referenceObjects.map(escapeHtml).join('、')}` : ''}</p>` : ''}
     ${result.hiddenCaloriesNote ? `<p class="hidden-calories"><strong>隱藏熱量提醒：</strong>${escapeHtml(result.hiddenCaloriesNote)}</p>` : ''}
     ${flags}${ingredients}${label}${recipe}${allergies}${suggestions}<p class="result-note">💡 ${escapeHtml(result.note)}</p>
+    <details class="edit-result"><summary>手動修正餐點與營養數值</summary><div class="edit-grid">
+      <label>餐點名稱<input data-edit="dishName" value="${escapeHtml(result.dishName)}" /></label><label>份量說明<input data-edit="serving" value="${escapeHtml(result.serving)}" /></label>
+      <label>份量（g）<input data-edit="servingGrams" type="number" min="0" value="${Number(result.servingGrams) || 0}" /></label><label>熱量（kcal）<input data-edit="calories" type="number" min="0" value="${result.calories == null ? '' : Number(result.calories)}" /></label>
+      <label>蛋白質（g）<input data-edit="protein" type="number" min="0" step="0.1" value="${result.protein == null ? '' : Number(result.protein)}" /></label><label>碳水（g）<input data-edit="carbs" type="number" min="0" step="0.1" value="${result.carbs == null ? '' : Number(result.carbs)}" /></label>
+      <label>脂肪（g）<input data-edit="fat" type="number" min="0" step="0.1" value="${result.fat == null ? '' : Number(result.fat)}" /></label><label>纖維（g）<input data-edit="fiber" type="number" min="0" step="0.1" value="${result.fiber == null ? '' : Number(result.fiber)}" /></label>
+      <label>糖（g）<input data-edit="sugar" type="number" min="0" step="0.1" value="${result.sugar == null ? '' : Number(result.sugar)}" /></label><label>飽和脂肪（g）<input data-edit="saturatedFat" type="number" min="0" step="0.1" value="${result.saturatedFat == null ? '' : Number(result.saturatedFat)}" /></label>
+      <label>鈉（mg）<input data-edit="sodium" type="number" min="0" step="1" value="${result.sodium == null ? '' : Number(result.sodium)}" /></label><label>烹調方式<input data-edit="cookingMethod" value="${escapeHtml(result.cookingMethod || '')}" /></label>
+      <label class="edit-wide">食材（每行一項：名稱 | 份量 | kcal）<textarea data-edit-items rows="3">${escapeHtml((result.items || []).map((item) => `${item.name} | ${item.amount || ''} | ${item.calories || 0}`).join('\n'))}</textarea></label>
+      <label class="edit-wide">估算備註<input data-edit="note" value="${escapeHtml(result.note || '')}" /></label>
+    </div><button id="applyManualEdit" type="button" class="outline-button">儲存修正</button></details>
     <div class="refine-box"><label for="refineInput"><strong>補充細節，修正這次估算</strong></label><div class="refine-row"><input id="refineInput" type="text" placeholder="例如：只吃半碗飯，炸雞去皮" /><button id="refineButton" type="button">更新估算</button></div></div>
-    <div class="result-actions"><button id="saveObsidianButton" type="button" class="outline-button">${directoryHandle ? '存入 Obsidian 日記' : '下載 Obsidian Markdown'}</button><button id="copyResultButton" type="button" class="text-button">複製摘要</button></div>`;
+    <div class="result-actions"><button id="saveObsidianButton" type="button" class="outline-button">${directoryHandle ? '存入 Obsidian 日記' : '下載 Obsidian Markdown'}</button>${result.recipeIngredients?.length ? '<button id="shoppingFromRecipe" type="button" class="outline-button">食譜食材加入清單</button>' : ''}<button id="copyResultButton" type="button" class="text-button">複製摘要</button></div>`;
   $('#refineButton').addEventListener('click', refineResult);
   $('#saveObsidianButton').addEventListener('click', saveResultToObsidian);
   $('#copyResultButton').addEventListener('click', copyResult);
+  $('#applyManualEdit').addEventListener('click', applyManualEdit);
+  $('#shoppingFromRecipe')?.addEventListener('click', addRecentRecipeToShoppingList);
   setView('result');
   if (persist) saveHistory(result);
 }
@@ -130,7 +146,7 @@ function updateHistory(result) {
 function renderHistory() {
   const entries = history();
   if (!entries.length) { historyList.innerHTML = '<p class="muted">完成第一次辨識後，紀錄會出現在這裡。</p>'; return; }
-  historyList.innerHTML = `<div class="history-items">${entries.slice(0, 12).map((entry) => `<button class="history-item" type="button" data-id="${escapeHtml(entry.id)}"><span><strong>${escapeHtml(entry.dishName)}${entry.mealType && entry.mealType !== '未指定' ? ` · ${escapeHtml(entry.mealType)}` : ''}</strong><small>${escapeHtml(entry.date || '')}${entry.fullness ? ` · 飽足感 ${entry.fullness}/5` : ''}</small></span><span class="history-calories">${entry.calories} <small>kcal</small></span></button>`).join('')}</div>`;
+  historyList.innerHTML = `<div class="history-bulk-actions"><button id="deleteSelectedHistory" class="text-button" type="button">刪除勾選</button><button id="mergeSelectedHistory" class="outline-button" type="button">合併勾選餐點</button></div><div class="history-items">${entries.slice(0, 12).map((entry) => `<div class="history-row"><input type="checkbox" class="history-select" value="${escapeHtml(entry.id)}" aria-label="選取 ${escapeHtml(entry.dishName)}" /><button class="history-item" type="button" data-id="${escapeHtml(entry.id)}"><span><strong>${escapeHtml(entry.dishName)}${entry.mealType && entry.mealType !== '未指定' ? ` · ${escapeHtml(entry.mealType)}` : ''}</strong><small>${escapeHtml(entry.date || '')}${entry.fullness ? ` · 飽足感 ${entry.fullness}/5` : ''}</small></span><span class="history-calories">${entry.calories} <small>kcal</small></span></button><button class="history-delete" type="button" data-delete-id="${escapeHtml(entry.id)}" aria-label="刪除 ${escapeHtml(entry.dishName)}">×</button></div>`).join('')}</div>`;
   historyList.querySelectorAll('.history-item').forEach((button) => button.addEventListener('click', () => {
     const entry = history().find((item) => item.id === button.dataset.id);
     if (entry) {
@@ -142,6 +158,29 @@ function renderHistory() {
       renderResult(entry, { persist: false });
     }
   }));
+  historyList.querySelectorAll('[data-delete-id]').forEach((button) => button.addEventListener('click', () => {
+    const id = button.dataset.deleteId;
+    localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history().filter((entry) => entry.id !== id)));
+    if (activeHistoryId === id) { activeHistoryId = null; lastResult = null; setView('empty'); }
+    renderHistory(); updateDaily();
+  }));
+  $('#deleteSelectedHistory').addEventListener('click', () => {
+    const selected = new Set([...historyList.querySelectorAll('.history-select:checked')].map((input) => input.value));
+    if (!selected.size) return;
+    localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history().filter((entry) => !selected.has(entry.id))));
+    if (selected.has(activeHistoryId)) { activeHistoryId = null; lastResult = null; setView('empty'); }
+    renderHistory(); updateDaily();
+  });
+  $('#mergeSelectedHistory').addEventListener('click', () => {
+    const selectedIds = [...historyList.querySelectorAll('.history-select:checked')].map((input) => input.value);
+    if (selectedIds.length < 2) { $('#reportSummary').textContent = '請至少勾選兩筆紀錄再合併。'; document.querySelector('.advanced-tools').open = true; return; }
+    const all = history(); const selected = all.filter((entry) => selectedIds.includes(entry.id)); const base = selected[selected.length - 1];
+    const fields = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'saturatedFat'];
+    const merged = { ...base, id: crypto.randomUUID?.() || `${Date.now()}`, dishName: selected.map((entry) => entry.dishName).join(' + ').slice(0, 80), items: selected.flatMap((entry) => entry.items || []), note: `合併 ${selected.length} 筆紀錄；營養數值為原紀錄估值加總，缺漏欄位會保留為未提供。` };
+    fields.forEach((field) => { merged[field] = selected.some((entry) => entry[field] == null || entry[field] === '') ? null : selected.reduce((sum, entry) => sum + (Number(entry[field]) || 0), 0); });
+    localStorage.setItem(STORAGE_KEYS.history, JSON.stringify([merged, ...all.filter((entry) => !selectedIds.includes(entry.id))]));
+    activeHistoryId = merged.id; lastTimestamp = merged.timestamp; renderResult(merged, { persist: false }); renderHistory(); updateDaily();
+  });
 }
 
 function updateDaily() {
@@ -156,6 +195,22 @@ function updateDaily() {
   const adjustedTarget = target ? target + exercise : 0;
   $('#dailyHint').textContent = target ? `熱量目標 ${target} kcal + 運動參考 ${exercise} kcal · 估計剩餘 ${adjustedTarget - totals.calories} kcal。運動消耗與食物皆可能有誤差。` : `設定每日熱量目標後，可查看估計預算；營養加總只包含今天已記錄的餐點。${exercise ? ` 已記錄運動參考 ${exercise} kcal。` : ''}`;
   updatePatterns();
+  renderWeeklyBars();
+}
+
+function applyManualEdit() {
+  if (!lastResult) return;
+  const updated = { ...lastResult };
+  resultContent.querySelectorAll('[data-edit]').forEach((input) => {
+    const key = input.dataset.edit;
+      updated[key] = input.type === 'number' ? (input.value.trim() === '' ? null : Math.max(0, Number(input.value) || 0)) : input.value.trim();
+  });
+  updated.items = (resultContent.querySelector('[data-edit-items]')?.value || '').split('\n').map((line) => {
+    const [name, amount = '', calories = '0'] = line.split('|').map((part) => part.trim());
+    return { name: name.slice(0, 60), amount: amount.slice(0, 50), calories: Math.max(0, Number(calories) || 0) };
+  }).filter((item) => item.name);
+  renderResult(updated, { persist: false });
+  updateHistory(updated);
 }
 
 function updatePatterns() {
@@ -193,6 +248,130 @@ function updatePatterns() {
     $('#weightSummary').textContent = `最近 ${Math.max(1, Math.round((new Date(last.day) - new Date(first.day)) / 86400000))} 天記錄變化 ${delta > 0 ? '+' : ''}${delta} kg（${first.kg} → ${last.kg} kg）。這只是兩次輸入的差值，不代表未來體重預測。`;
   } else if (weights.length === 1) $('#weightSummary').textContent = `已記錄 ${weights[0].kg} kg。再記錄幾天後可比較變化方向。`;
   else $('#weightSummary').textContent = '輸入數筆體重後，這裡會顯示近期變化方向；不會推算確切體態。';
+}
+
+function getRecentDays(count = 7) {
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(); date.setDate(date.getDate() - (count - index - 1));
+    const day = date.toLocaleDateString('sv-SE');
+    const meals = history().filter((entry) => entry.logType !== 'fridge' && (entry.day || localDay(entry.timestamp)) === day);
+    const sum = (field) => meals.reduce((total, entry) => total + (Number(entry[field]) || 0), 0);
+    return { day, label: date.toLocaleDateString('zh-TW', { weekday: 'short' }), meals, calories: sum('calories'), protein: sum('protein'), fiber: sum('fiber'), sodium: sum('sodium') };
+  });
+}
+
+function renderWeeklyBars() {
+  const days = getRecentDays(7); const peak = Math.max(500, ...days.map((day) => day.calories));
+  $('#weeklyBars').innerHTML = days.map((day) => `<div class="weekly-bar-item" title="${day.day}：${day.calories} kcal / ${day.meals.length} 筆"><div class="weekly-bar-track"><span style="height:${Math.max(day.calories ? 8 : 2, Math.round(day.calories / peak * 100))}%"></span></div><small>${day.label}</small><b>${day.calories || '—'}</b></div>`).join('');
+  const logged = days.filter((day) => day.meals.length); const total = (field) => logged.reduce((sum, day) => sum + day.meals.reduce((daySum, entry) => daySum + (Number(entry[field]) || 0), 0), 0);
+  $('#reportSummary').textContent = logged.length ? `近七天有 ${logged.length} 天記錄；有記錄日平均 ${Math.round(total('calories') / logged.length)} kcal、蛋白質 ${Math.round(total('protein') / logged.length)} g、纖維 ${Math.round(total('fiber') / logged.length)} g、鈉 ${Math.round(total('sodium') / logged.length)} mg。僅彙整此瀏覽器的資料。` : '近七天還沒有餐點紀錄；開始記錄後會顯示每日熱量趨勢。';
+}
+
+function dailyReportMarkdown() {
+  const day = getRecentDays(1)[0]; const target = Number(profile().calorieTarget) || 0;
+  const sum = (field) => day.meals.reduce((total, entry) => total + (Number(entry[field]) || 0), 0);
+  const rows = day.meals.map((entry) => `- ${entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''} **${entry.dishName}**：${entry.calories} kcal · P ${entry.protein}g / C ${entry.carbs}g / F ${entry.fat}g${entry.fullness ? ` · 飽足 ${entry.fullness}/5` : ''}`);
+  return `---\ntype: daily-food-review\ndate: ${day.day}\nmeal_count: ${day.meals.length}\ncalories: ${day.calories}\nprotein_g: ${sum('protein')}\nfiber_g: ${sum('fiber')}\nsodium_mg: ${sum('sodium')}\ntags:\n  - 食算/每日回顧\n---\n\n# ${day.day} 飲食回顧\n\n## 今日紀錄\n\n${rows.join('\n') || '- 尚無紀錄'}\n\n## 營養加總（照片估算）\n\n- 熱量：${day.calories} kcal${target ? `（目標 ${target} kcal，估計差額 ${target - day.calories} kcal）` : ''}\n- 蛋白質：${sum('protein')} g\n- 碳水：${sum('carbs')} g\n- 脂肪：${sum('fat')} g\n- 纖維：${sum('fiber')} g\n- 糖：${sum('sugar')} g\n- 鈉：${sum('sodium')} mg\n\n> 依本機已記錄餐點加總；漏記與影像估算誤差會影響結果。\n`;
+}
+
+function weeklyReportMarkdown() {
+  const days = getRecentDays(7); const logged = days.filter((day) => day.meals.length);
+  const total = (field) => logged.reduce((sum, day) => sum + day.meals.reduce((daySum, entry) => daySum + (Number(entry[field]) || 0), 0), 0);
+  const rows = days.map((day) => `| ${day.day} | ${day.meals.length} | ${day.calories} | ${day.meals.reduce((sum, item) => sum + (Number(item.protein) || 0), 0)} | ${day.meals.reduce((sum, item) => sum + (Number(item.fiber) || 0), 0)} | ${day.meals.reduce((sum, item) => sum + (Number(item.sodium) || 0), 0)} |`).join('\n');
+  const late = logged.flatMap((day) => day.meals).filter((entry) => entry.mealType === '宵夜' || (entry.timestamp && new Date(entry.timestamp).getHours() >= 22)).length;
+  return `---\ntype: weekly-food-review\nweek_ending: ${today()}\nlogged_days: ${logged.length}\ntags:\n  - 食算/每週報告\n---\n\n# 近七日飲食回顧\n\n| 日期 | 紀錄餐數 | 熱量 kcal | 蛋白質 g | 纖維 g | 鈉 mg |\n|---|---:|---:|---:|---:|---:|\n${rows}\n\n## 已記錄日平均\n\n${logged.length ? `- 熱量：${Math.round(total('calories') / logged.length)} kcal\n- 蛋白質：${Math.round(total('protein') / logged.length)} g\n- 纖維：${Math.round(total('fiber') / logged.length)} g\n- 鈉：${Math.round(total('sodium') / logged.length)} mg` : '- 尚無餐點紀錄'}\n- 晚間 / 宵夜紀錄：${late} 餐\n\n> 僅彙整本瀏覽器中已記錄的餐點，不是完整攝取或醫療分析。\n`;
+}
+
+function downloadText(filename, content, type = 'text/markdown;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob([content], { type })); const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function saveReviewToVault(filename, content) {
+  if (!directoryHandle) { downloadText(filename, content); $('#obsidianStatus').textContent = `已下載 ${filename}；將檔案移入 Obsidian Vault 的「${fileSlug(profile().noteFolder || '食算日記')}」資料夾即可。`; return; }
+  try {
+    const permission = directoryHandle.requestPermission ? await directoryHandle.requestPermission({ mode: 'readwrite' }) : 'granted';
+    if (permission !== 'granted') throw new Error('未授權寫入 Vault');
+    const folderName = fileSlug(profile().noteFolder || '食算日記'); const folder = await directoryHandle.getDirectoryHandle(folderName, { create: true });
+    const file = await folder.getFileHandle(filename, { create: true }); const writable = await file.createWritable(); await writable.write(content); await writable.close();
+    $('#obsidianStatus').textContent = `已寫入 Vault / ${folderName} / ${filename}`;
+  } catch (error) { downloadText(filename, content); $('#obsidianStatus').textContent = `無法直接寫入 Vault（${error.message}），已改為下載 Markdown。`; }
+}
+
+function saveDailyReport() { saveReviewToVault(`${today()} 每日飲食回顧.md`, dailyReportMarkdown()); }
+function saveWeeklyReport() { saveReviewToVault(`${today()} 近七日飲食週報.md`, weeklyReportMarkdown()); }
+
+function shoppingItems() { return readJSON('foodShoppingList', []); }
+function renderShoppingList() {
+  const list = shoppingItems();
+  $('#shoppingList').innerHTML = list.length ? list.map((item) => `<label class="shopping-item ${item.done ? 'done' : ''}"><input type="checkbox" data-shopping-check="${escapeHtml(item.id)}" ${item.done ? 'checked' : ''} /><span>${escapeHtml(item.name)}</span><button type="button" data-shopping-remove="${escapeHtml(item.id)}" aria-label="刪除">×</button></label>`).join('') : '<p class="muted">清單目前是空的。</p>';
+  $('#shoppingList').querySelectorAll('[data-shopping-check]').forEach((input) => input.addEventListener('change', () => { const items = shoppingItems(); const item = items.find((row) => row.id === input.dataset.shoppingCheck); if (item) item.done = input.checked; localStorage.setItem('foodShoppingList', JSON.stringify(items)); renderShoppingList(); }));
+  $('#shoppingList').querySelectorAll('[data-shopping-remove]').forEach((button) => button.addEventListener('click', () => { localStorage.setItem('foodShoppingList', JSON.stringify(shoppingItems().filter((row) => row.id !== button.dataset.shoppingRemove))); renderShoppingList(); }));
+}
+function addShoppingItem(name) {
+  const value = String(name || '').trim(); if (!value) return;
+  const list = shoppingItems(); if (!list.some((item) => item.name.toLocaleLowerCase() === value.toLocaleLowerCase())) list.unshift({ id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, name: value, done: false });
+  localStorage.setItem('foodShoppingList', JSON.stringify(list)); renderShoppingList();
+}
+function addRecentRecipeToShoppingList() {
+  const ingredients = lastResult?.recipeIngredients || [];
+  if (!ingredients.length) { $('#reportSummary').textContent = '這筆紀錄沒有食譜食材可加入。'; document.querySelector('.advanced-tools').open = true; return; }
+  ingredients.forEach(addShoppingItem); $('#reportSummary').textContent = `已將「${lastResult.recipeTitle || lastResult.dishName}」的 ${ingredients.length} 項食材加入購物清單。`; document.querySelector('.advanced-tools').open = true;
+}
+
+async function lookupBarcode() {
+  const code = $('#barcodeInput').value.replace(/\D/g, ''); const output = $('#barcodeResult'); const button = $('#lookupBarcode');
+  output.classList.remove('hidden'); output.textContent = '正在查詢 Open Food Facts…';
+  if (!/^\d{8,14}$/.test(code)) { output.textContent = '請輸入 8–14 位數商品條碼。'; return; }
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/barcode/${encodeURIComponent(code)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error || '查詢失敗');
+    const product = data.product; const nutrition = product.per100g || {}; window.lastBarcodeProduct = { product, nutrition };
+    const rows = [['熱量', nutrition.calories, 'kcal'], ['蛋白質', nutrition.protein, 'g'], ['碳水', nutrition.carbs, 'g'], ['脂肪', nutrition.fat, 'g'], ['纖維', nutrition.fiber, 'g'], ['糖', nutrition.sugar, 'g'], ['鈉', nutrition.sodium, 'mg'], ['飽和脂肪', nutrition.saturatedFat, 'g']];
+    const missingLabels = rows.filter(([, value]) => value == null).map(([label]) => label);
+    output.innerHTML = `<div class="barcode-product">${product.image ? `<img src="${escapeHtml(product.image)}" alt="商品圖片" />` : ''}<div><strong>${escapeHtml(product.name)}</strong><p>${escapeHtml([product.brand, product.quantity].filter(Boolean).join(' · '))}</p><small>條碼 ${escapeHtml(product.code)} · 每 100 g / ml</small></div></div><div class="barcode-nutrients">${rows.map(([label, value, unit]) => `<span>${label} <b>${value == null ? '未提供' : `${escapeHtml(value)} ${unit}`}</b></span>`).join('')}</div><p class="trend-hint">來源：Open Food Facts ${product.nutriscore ? `· Nutri-Score ${escapeHtml(product.nutriscore)}` : ''}。資料可能缺漏，請核對實物包裝。</p><button id="logBarcodeProduct" class="outline-button" type="button">加入今日包裝食品紀錄</button>`;
+    $('#logBarcodeProduct').addEventListener('click', () => {
+      const servingMatch = product.servingSize?.match(/[\d.]+\s*(?:g|ml)/i);
+      const serving = servingMatch ? Number(servingMatch[0].match(/[\d.]+/)[0]) : 100;
+      const isVolumeServing = /ml/i.test(servingMatch?.[0] || '');
+      const scale = serving / 100;
+      const portionValue = (field) => nutrition[field] == null || nutrition[field] === '' ? null : (Number.isFinite(Number(nutrition[field])) ? Math.round(Number(nutrition[field]) * scale * 10) / 10 : null);
+      const calories = portionValue('calories');
+      const missingNote = missingLabels.length ? `資料庫未提供：${missingLabels.join('、')}。` : '';
+      renderResult({ dishName: product.name, source: 'barcode', confidence: 0, calories, protein: portionValue('protein'), carbs: portionValue('carbs'), fat: portionValue('fat'), fiber: portionValue('fiber'), sugar: portionValue('sugar'), sodium: portionValue('sodium'), saturatedFat: portionValue('saturatedFat'), serving: product.servingSize || `約 ${serving} g（按每 100 g 換算）`, servingGrams: isVolumeServing ? 0 : serving, cookingMethod: '包裝食品', volumeEstimate: '營養資料來自 Open Food Facts，請核對包裝標示', referenceObjects: [], hiddenCaloriesNote: '', note: `${missingNote}商品資料可能不完整或過時，以商品實際營養標示為準。`, labelFound: true, labelData: `${data.source} 條碼 ${product.code}：${product.name}；依每 100 g 資料按 ${serving}${isVolumeServing ? ' ml' : ' g'} 換算。${missingNote}`, items: [{ name: product.name, amount: product.servingSize || `${serving} g`, calories: calories ?? '未提供' }], logType: 'meal', mealType: $('#mealType').value, fullness: Number($('#fullnessInput').value) || null });
+      document.querySelector('.workspace-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+async function startBarcodeScanner() {
+  const video = $('#barcodeVideo');
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { $('#barcodeResult').classList.remove('hidden'); $('#barcodeResult').textContent = '此瀏覽器不支援條碼相機掃描；請直接輸入條碼。'; return; }
+  try {
+    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+    barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    video.srcObject = barcodeStream; $('#barcodeScanner').classList.remove('hidden'); await video.play();
+    const scan = async () => {
+      if (!barcodeStream) return;
+      try { const codes = await detector.detect(video); if (codes[0]?.rawValue) { $('#barcodeInput').value = codes[0].rawValue; stopBarcodeScanner(); lookupBarcode(); return; } } catch {}
+      barcodeScanFrame = requestAnimationFrame(scan);
+    }; scan();
+  } catch (error) { $('#barcodeResult').classList.remove('hidden'); $('#barcodeResult').textContent = `無法開啟相機：${error.message}`; }
+}
+function stopBarcodeScanner() { if (barcodeScanFrame) cancelAnimationFrame(barcodeScanFrame); barcodeStream?.getTracks().forEach((track) => track.stop()); barcodeStream = null; $('#barcodeVideo').srcObject = null; $('#barcodeScanner').classList.add('hidden'); }
+
+function setupInstallPrompt() {
+  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); pendingInstallPrompt = event; $('#installButton').textContent = '安裝 app'; });
+  window.addEventListener('appinstalled', () => { pendingInstallPrompt = null; $('#installButton').textContent = '已安裝'; $('#installButton').disabled = true; });
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) { $('#installButton').textContent = '已安裝'; $('#installButton').disabled = true; }
+  $('#installButton').addEventListener('click', async () => {
+    if (pendingInstallPrompt) { pendingInstallPrompt.prompt(); await pendingInstallPrompt.userChoice; pendingInstallPrompt = null; return; }
+    const help = $('#installHelp');
+    help.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '在 Safari 點「分享」→「加入主畫面」。' : '請開啟瀏覽器選單，選「安裝應用程式」或「加到主畫面」。';
+    help.classList.remove('hidden');
+  });
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 function markdownFor(result, timestamp = new Date()) {
@@ -397,6 +576,18 @@ function setupVoice() {
 }
 
 fileInput.addEventListener('change', (event) => setFile(event.target.files[0]));
+$('#quickCaptureButton').addEventListener('click', () => $('#quickCaptureInput').click());
+$('#quickCaptureInput').addEventListener('change', (event) => { const file = event.target.files[0]; setFile(file); event.target.value = ''; if (file) document.querySelector('.workspace-grid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+$('#dailyReportButton').addEventListener('click', saveDailyReport);
+$('#weeklyReportButton').addEventListener('click', saveWeeklyReport);
+$('#addShoppingItem').addEventListener('click', () => { addShoppingItem($('#shoppingInput').value); $('#shoppingInput').value = ''; $('#shoppingInput').focus(); });
+$('#shoppingInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); $('#addShoppingItem').click(); } });
+$('#addRecipeIngredients').addEventListener('click', addRecentRecipeToShoppingList);
+$('#lookupBarcode').addEventListener('click', lookupBarcode);
+$('#barcodeInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); lookupBarcode(); } });
+$('#scanBarcode').addEventListener('click', startBarcodeScanner);
+$('#stopScanner').addEventListener('click', stopBarcodeScanner);
+setupInstallPrompt();
 removeImage.addEventListener('click', (event) => { event.preventDefault(); clearFile(); });
 analyzeButton.addEventListener('click', analyze);
 document.querySelectorAll('.mode-button').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
@@ -423,7 +614,7 @@ $('#saveExercise').addEventListener('click', () => {
   updateDaily();
 });
 settingsDialog.addEventListener('click', (event) => { if (event.target === settingsDialog) settingsDialog.close(); });
-setupVoice(); renderHistory(); updateDaily(); restoreObsidianHandle();
+setupVoice(); renderHistory(); renderShoppingList(); updateDaily(); restoreObsidianHandle();
 {
   const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   $('#consumedAt').value = date.toISOString().slice(0, 16);

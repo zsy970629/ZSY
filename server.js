@@ -206,6 +206,48 @@ app.post('/api/advice', async (req, res) => {
   }
 });
 
+app.get('/api/barcode/:code', async (req, res) => {
+  const code = String(req.params.code || '');
+  if (!/^\d{8,14}$/.test(code)) return res.status(400).json({ error: '條碼需為 8–14 位數字。' });
+  try {
+    const url = new URL(`https://world.openfoodfacts.org/api/v2/product/${code}.json`);
+    url.searchParams.set('fields', 'code,status,product_name,product_name_zh,brands,quantity,serving_size,nutriscore_grade,nutriments,image_front_url,url');
+    const response = await fetch(url, { headers: { 'User-Agent': 'ShisuanFoodApp/1.0 (food diary lookup)' }, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return res.status(502).json({ error: `食品資料庫回應 ${response.status}，請稍後再試。` });
+    const data = await response.json();
+    if (data.status !== 1 || !data.product) return res.status(404).json({ error: '資料庫找不到這個條碼。可輸入商品名稱，或拍攝包裝營養標示。' });
+    const product = data.product;
+    const n = product.nutriments || {};
+    const per100 = (key) => {
+      const raw = n[`${key}_100g`];
+      if (raw == null || raw === '') return null;
+      const value = Number(raw);
+      return Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : null;
+    };
+    return res.json({
+      source: 'Open Food Facts',
+      product: {
+        code,
+        name: asText(product.product_name_zh || product.product_name, '未命名商品', 140),
+        brand: asText(product.brands, '', 140),
+        quantity: asText(product.quantity, '', 80),
+        servingSize: asText(product.serving_size, '', 80),
+        image: /^https:\/\//.test(product.image_front_url || '') ? product.image_front_url : '',
+        nutriscore: asText(product.nutriscore_grade, '', 4),
+        per100g: {
+          calories: per100('energy-kcal') ?? (per100('energy') === null ? null : Math.round(per100('energy') / 4.184)),
+          protein: per100('proteins'), carbs: per100('carbohydrates'), fat: per100('fat'),
+          fiber: per100('fiber'), sugar: per100('sugars'), sodium: per100('sodium') ?? (per100('salt') === null ? null : Math.round(per100('salt') * 393.4)),
+          saturatedFat: per100('saturated-fat'),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Open Food Facts lookup error:', error.cause?.code || error.name, error.message);
+    return res.status(502).json({ error: '目前無法連線食品資料庫，請檢查網路或拍攝營養標示。' });
+  }
+});
+
 app.get('/api/health', (_req, res) => res.json({ ok: true, model }));
 app.listen(port, host, () => {
   console.log(`食算已啟動：http://localhost:${port}`);
