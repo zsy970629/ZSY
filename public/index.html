@@ -47,7 +47,7 @@
 
       <section class="card advice-card">
         <div class="section-heading"><div><p class="eyebrow">CHOOSE WELL</p><h2>外食點餐建議</h2></div><span class="heading-icon">⌁</span></div>
-        <p class="muted">貼上餐廳菜單或幾個餐點選項，依今日紀錄、目標與忌口整理客製化選法。</p>
+        <p class="muted">貼上餐廳菜單或幾個餐點選項，依今日紀錄、目標、忌口與飲食知識參考整理選法；結果會列出引用來源。</p>
         <textarea id="menuOptions" rows="3" placeholder="例如：雞腿便當、牛肉麵、鮭魚沙拉，飲料有無糖茶和半糖紅茶"></textarea>
         <button id="getAdvice" class="primary-button" type="button"><span>幫我比較選項</span><span>→</span></button>
         <div id="adviceResult" class="advice-result hidden"></div>
@@ -82,17 +82,18 @@
           <div class="mode-switch" role="group" aria-label="分析模式"><button class="mode-button active" data-mode="meal" type="button">餐點紀錄</button><button class="mode-button" data-mode="fridge" type="button">冰箱食材 / 食譜</button></div>
           <p id="modeHelp" class="mode-help">拍下餐點；包裝正反面或營養標示拍清楚一點，可協助營養標示估讀。</p>
           <label class="dropzone" id="dropzone" for="fileInput">
-            <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" />
-            <div id="uploadPrompt" class="upload-prompt"><span class="upload-icon">↑</span><strong>點擊上傳或拖曳照片到這裡</strong><small>支援 JPG、PNG、WEBP，最大 10MB</small></div>
+            <input id="fileInput" type="file" accept="image/*,.heic,.heif" />
+            <div id="uploadPrompt" class="upload-prompt"><span class="upload-icon">↑</span><strong>點擊選擇相簿照片或拖曳到這裡</strong><small>支援手機相簿與相機照片，最大 10MB</small></div>
             <div id="previewWrap" class="preview-wrap hidden"><img id="preview" alt="待辨識的照片" /><button id="removeImage" class="remove-button" type="button" aria-label="移除照片">×</button></div>
           </label>
           <input id="quickCaptureInput" class="hidden" type="file" accept="image/*" capture="environment" />
+          <details class="portion-tools"><summary>多角度份量參照（選填）</summary><p class="muted">再拍一張餐點側面照，或填入餐盤實際直徑，協助 AI 估算高度與份量。這是影像推估，並非手機 3D 深度感測。</p><div class="portion-reference-row"><label class="side-photo-picker" for="sideImageInput">📷 選擇側面照</label><input id="sideImageInput" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" /><span id="sideImageName" class="muted">尚未選擇側面照</span><button id="removeSideImage" class="text-button hidden" type="button">移除</button></div><label class="field-label" for="plateDiameter">可見圓形餐盤直徑（cm，可選）</label><input id="plateDiameter" class="datetime-input" type="number" min="8" max="60" step="0.5" inputmode="decimal" placeholder="例如 23" /></details>
           <label class="field-label" for="detailsInput">補充份量、配料、烹調或目標</label>
           <div class="voice-row"><textarea id="detailsInput" rows="3" placeholder="例如：這碗滷肉飯少飯、加一顆滷蛋；醬汁沒有吃完。也可描述忌口或食材。"></textarea><button id="voiceButton" class="voice-button" type="button" aria-label="語音輸入" title="語音輸入">🎙️</button></div>
           <p id="voiceStatus" class="muted voice-status" aria-live="polite"></p>
           <details class="meal-meta"><summary>記錄餐別、時間與飽足感</summary><div class="meal-meta-content"><div class="meal-feedback-row"><label class="field-label" for="mealType">餐別</label><select id="mealType"><option value="未指定">未指定</option><option value="早餐">早餐</option><option value="午餐">午餐</option><option value="晚餐">晚餐</option><option value="點心">點心</option><option value="宵夜">宵夜</option></select><label class="field-label" for="fullnessInput">餐後飽足感</label><select id="fullnessInput"><option value="">未記錄</option><option value="1">1 · 還很餓</option><option value="2">2 · 有點餓</option><option value="3">3 · 剛好</option><option value="4">4 · 偏飽</option><option value="5">5 · 太飽</option></select></div><label class="field-label" for="consumedAt">用餐日期與時間（可補記）</label><input id="consumedAt" class="datetime-input" type="datetime-local" /></div></details>
           <button id="analyzeButton" class="primary-button" type="button" disabled><span>開始 AI 辨識</span><span>→</span></button>
-          <p class="privacy-note">🔒 照片、你提供的偏好與當日摘要會送至 CGU AI 分析；伺服器不保存照片或飲食紀錄。</p>
+          <p class="privacy-note">🔒 主照片（及選填的側面照）、偏好與當日摘要會送至 CGU AI 分析；伺服器不保存照片或飲食紀錄。份量是影像推估，不是 3D 深度感測。</p>
         </div>
 
         <div class="card result-card" id="resultCard">

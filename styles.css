@@ -223,6 +223,17 @@ button, input, select, textarea { touch-action:manipulation; }
 .edit-grid input, .edit-grid textarea { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; font-size: 12px; }
 .edit-grid .edit-wide { grid-column: 1 / -1; }
 .edit-result > .outline-button { width: 100%; }
+.portion-tools { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfa; }
+.portion-tools > summary { color: var(--green-dark); font-size: 12px; font-weight: 700; cursor: pointer; }
+.portion-tools > .muted { margin: 9px 0; font-size: 11px; line-height: 1.6; }
+.portion-reference-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.side-photo-picker { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 11px; border: 1px solid #d9e7dc; border-radius: 10px; color: var(--green-dark); background: white; font-size: 11px; font-weight: 700; cursor: pointer; }
+.portion-reference-row > .muted { flex: 1; min-width: 100px; font-size: 10px; }
+.portion-tools .field-label { margin-top: 12px; }
+.knowledge-sources { display: grid; gap: 6px; margin-top: 12px; padding: 11px 12px; border: 1px solid #dcebe0; border-radius: 10px; color: #536154; background: #f6faf6; font-size: 10px; line-height: 1.5; }
+.knowledge-sources strong { color: var(--green-dark); font-size: 11px; }
+.knowledge-sources span { overflow-wrap: anywhere; }
+.knowledge-sources a { color: var(--green-dark); font-weight: 700; }
 @media (max-width: 720px) {
   .topbar { padding: 0 12px; }
   .top-actions { gap: 5px; }

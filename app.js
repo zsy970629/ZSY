@@ -30,6 +30,7 @@ let recognition = null;
 let pendingInstallPrompt = null;
 let barcodeStream = null;
 let barcodeScanFrame = null;
+let selectedSideFile = null;
 
 const readJSON = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
@@ -62,6 +63,21 @@ function clearFile() {
   previewWrap.classList.add('hidden');
   uploadPrompt.classList.remove('hidden');
   analyzeButton.disabled = true;
+}
+
+function chooseSideImage(file) {
+  if (file && (file.size > 10 * 1024 * 1024 || !file.type.startsWith('image/'))) {
+    showError(file.size > 10 * 1024 * 1024 ? '側面照不能超過 10MB。' : '請選擇圖片檔案作為側面照。');
+    $('#sideImageInput').value = '';
+    selectedSideFile = null;
+    $('#sideImageName').textContent = '尚未選擇側面照';
+    $('#removeSideImage').classList.add('hidden');
+    return;
+  }
+  selectedSideFile = file || null;
+  clearError();
+  $('#sideImageName').textContent = selectedSideFile ? selectedSideFile.name : '尚未選擇側面照';
+  $('#removeSideImage').classList.toggle('hidden', !selectedSideFile);
 }
 
 function showError(message) { errorMessage.textContent = message; errorMessage.classList.remove('hidden'); }
@@ -108,13 +124,13 @@ function renderResult(result, { persist = true } = {}) {
   resultContent.innerHTML = `
     <div class="result-title-row"><div><h3>${escapeHtml(result.dishName)}</h3><p class="serving">${result.mealType && result.mealType !== '未指定' ? `${escapeHtml(result.mealType)} · ` : ''}${escapeHtml(result.serving)}${result.servingGrams ? ` · 約 ${result.servingGrams} g` : ''}${result.fullness ? ` · 飽足 ${result.fullness}/5` : ''}</p></div><span class="confidence">${result.source === 'barcode' ? '條碼商品資料' : `影像信心 ${result.confidence}%`}</span></div>
     <div class="calorie-main"><strong>${result.calories == null ? '—' : escapeHtml(result.calories)}</strong><span>${result.calories == null ? '熱量資料未提供' : 'kcal 估算'}</span></div>
-    <div class="macro-grid">${itemRow('蛋白質', result.protein)}${itemRow('碳水', result.carbs)}${itemRow('脂肪', result.fat)}${itemRow('膳食纖維', result.fiber)}${itemRow('糖', result.sugar)}${itemRow('飽和脂肪', result.saturatedFat)}</div>
+  <div class="macro-grid">${itemRow('蛋白質', result.protein)}${itemRow('碳水', result.carbs)}${itemRow('脂肪', result.fat)}${itemRow('膳食纖維', result.fiber)}${itemRow('糖', result.sugar)}${itemRow('飽和脂肪', result.saturatedFat)}</div>
     <div class="sodium-row"><strong>鈉</strong><span>${result.sodium == null ? '—' : escapeHtml(result.sodium)} mg</span></div>
     <div class="cooking-row"><strong>烹調推測：</strong>${escapeHtml(result.cookingMethod || '未能確認')}</div>
     ${result.volumeEstimate ? `<p class="volume-note"><strong>份量 / 參照物：</strong>${escapeHtml(result.volumeEstimate)}${result.referenceObjects?.length ? ` · 看見 ${result.referenceObjects.map(escapeHtml).join('、')}` : ''}</p>` : ''}
     ${result.hiddenCaloriesNote ? `<p class="hidden-calories"><strong>隱藏熱量提醒：</strong>${escapeHtml(result.hiddenCaloriesNote)}</p>` : ''}
-    ${flags}${ingredients}${label}${recipe}${allergies}${suggestions}<p class="result-note">💡 ${escapeHtml(result.note)}</p>
-    <details class="edit-result"><summary>手動修正餐點與營養數值</summary><div class="edit-grid">
+    ${flags}${ingredients}${label}${recipe}${allergies}${suggestions}<p class="result-note">💡 ${escapeHtml(result.note)}</p>${result.knowledgeSources?.length ? `<div class="knowledge-sources"><strong>飲食知識參考</strong>${result.knowledgeSources.map((source) => `<span>${escapeHtml(source.title)}｜${escapeHtml(source.source)}${source.url ? `｜<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">來源</a>` : ''}</span>`).join('')}</div>` : ''}
+    <details class="edit-result"><summary>手動修正餐點與營養數值</summary>${result.knowledgeSources?.length ? `<div class="knowledge-sources"><strong>飲食知識參考</strong>${result.knowledgeSources.map((source) => `<span>${escapeHtml(source.title)}｜${escapeHtml(source.source)}${source.url ? `｜<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">來源</a>` : ''}</span>`).join('')}</div>` : ''}<div class="edit-grid">
       <label>餐點名稱<input data-edit="dishName" value="${escapeHtml(result.dishName)}" /></label><label>份量說明<input data-edit="serving" value="${escapeHtml(result.serving)}" /></label>
       <label>份量（g）<input data-edit="servingGrams" type="number" min="0" value="${Number(result.servingGrams) || 0}" /></label><label>熱量（kcal）<input data-edit="calories" type="number" min="0" value="${result.calories == null ? '' : Number(result.calories)}" /></label>
       <label>蛋白質（g）<input data-edit="protein" type="number" min="0" step="0.1" value="${result.protein == null ? '' : Number(result.protein)}" /></label><label>碳水（g）<input data-edit="carbs" type="number" min="0" step="0.1" value="${result.carbs == null ? '' : Number(result.carbs)}" /></label>
@@ -444,6 +460,8 @@ async function analyze() {
   clearError(); setView('loading');
   const formData = new FormData();
   formData.append('foodImage', selectedFile);
+  if (selectedSideFile) formData.append('sideImage', selectedSideFile);
+  if ($('#plateDiameter').value) formData.append('plateDiameter', $('#plateDiameter').value);
   formData.append('mode', mode);
   formData.append('details', $('#detailsInput').value.trim());
   formData.append('profile', JSON.stringify(profile()));
@@ -557,7 +575,8 @@ async function getDiningAdvice() {
     const data = await readApiJSON(response, '點餐建議');
     const advice = data.advice || {};
     const cards = Array.isArray(advice.options) ? advice.options : [];
-    output.innerHTML = `<p class="advice-summary">${escapeHtml(advice.summary || '以下是根據你提供選項整理的參考。')}</p>${cards.map((item, index) => `<article class="advice-option"><strong>${index + 1}. ${escapeHtml(item.name || '餐點選項')}</strong><span>${Number(item.calories) ? `${Number(item.calories)} kcal` : '熱量未能估算'}${Number(item.protein) ? ` · 蛋白質 ${Number(item.protein)} g` : ''}${Number(item.fiber) ? ` · 纖維 ${Number(item.fiber)} g` : ''}</span><p>${escapeHtml(item.why || '')}</p>${item.adjustments?.length ? `<small>可調整：${item.adjustments.map(escapeHtml).join('、')}</small>` : ''}</article>`).join('')}${advice.remainingBudgetKcal !== null && advice.remainingBudgetKcal !== undefined ? `<p class="trend-hint">參考剩餘預算：${Number(advice.remainingBudgetKcal)} kcal</p>` : ''}<p class="trend-hint">${escapeHtml(advice.caveat || '營養為估值，實際會因店家份量和料理方式改變。')}</p>`;
+    const sources = Array.isArray(data.knowledgeSources) ? data.knowledgeSources : [];
+    output.innerHTML = `<p class="advice-summary">${escapeHtml(advice.summary || '以下是根據你提供選項整理的參考。')}</p>${cards.map((item, index) => `<article class="advice-option"><strong>${index + 1}. ${escapeHtml(item.name || '餐點選項')}</strong><span>${Number(item.calories) ? `${Number(item.calories)} kcal` : '熱量未能估算'}${Number(item.protein) ? ` · 蛋白質 ${Number(item.protein)} g` : ''}${Number(item.fiber) ? ` · 纖維 ${Number(item.fiber)} g` : ''}</span><p>${escapeHtml(item.why || '')}</p>${item.adjustments?.length ? `<small>可調整：${item.adjustments.map(escapeHtml).join('、')}</small>` : ''}</article>`).join('')}${advice.remainingBudgetKcal !== null && advice.remainingBudgetKcal !== undefined ? `<p class="trend-hint">參考剩餘預算：${Number(advice.remainingBudgetKcal)} kcal</p>` : ''}<p class="trend-hint">${escapeHtml(advice.caveat || '營養為估值，實際會因店家份量和料理方式改變。')}</p>${sources.length ? `<div class="knowledge-sources"><strong>飲食知識參考</strong>${sources.map((source) => `<span>${escapeHtml(source.title)}｜${escapeHtml(source.source)}${source.url ? `｜<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">來源</a>` : ''}</span>`).join('')}</div>` : ''}`;
   } catch (error) { output.textContent = friendlyApiError(error, '點餐建議'); }
   finally { button.disabled = false; button.querySelector('span').textContent = '幫我比較選項'; }
 }
@@ -589,7 +608,9 @@ function setupVoice() {
   $('#voiceButton').addEventListener('click', () => { try { recognition.start(); } catch { recognition.stop(); } });
 }
 
-fileInput.addEventListener('change', (event) => setFile(event.target.files[0]));
+fileInput.addEventListener('change', (event) => { setFile(event.target.files[0]); event.target.value = ''; });
+$('#sideImageInput').addEventListener('change', (event) => chooseSideImage(event.target.files[0]));
+$('#removeSideImage').addEventListener('click', () => { $('#sideImageInput').value = ''; chooseSideImage(null); });
 $('#quickCaptureButton').addEventListener('click', () => $('#quickCaptureInput').click());
 $('#quickCaptureInput').addEventListener('change', (event) => { const file = event.target.files[0]; setFile(file); event.target.value = ''; if (file) document.querySelector('.workspace-grid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('#dailyReportButton').addEventListener('click', saveDailyReport);
